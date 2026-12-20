@@ -290,6 +290,9 @@ const footerHTML = `
                 </a>
               </div>
             </div>
+            <p class="footer-developed-by" style="text-align: center; margin-top: 16px; font-size: 0.85rem; opacity: 0.8;">
+              developed by <a href="https://spremicdev.com/" target="_blank" rel="noopener" style="color: #fcb900; font-weight: 500; text-decoration: none; border-bottom: 1px solid rgba(252,185,0,0.45); padding-bottom: 1px;">spremic dev</a>
+            </p>
           </div>
         </div>
       </footer>
