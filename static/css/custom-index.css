@@ -1,4 +1,4 @@
-@import url("https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,100..900;1,100..900&display=swap");
+/* Fonts loaded directly via <link> in HTML <head> to eliminate CSS @import waterfall */
 
 * {
   font-family: "Roboto", sans-serif !important;
@@ -15,7 +15,7 @@
   left: 0;
   right: 0;
   bottom: 0;
-  background-image: url('/img/wlcmBcg.png');
+  background-image: url('/img/wlcmBcg.webp');
   background-position: center top;
   background-repeat: no-repeat;
   background-size: cover;
@@ -23,6 +23,7 @@
   z-index: -1;
 }
 
+#wlcmBcg h1,
 #wlcmBcg h2 {
   color: #fff !important;
 }
@@ -70,7 +71,7 @@
   bottom: 0;
   width: 100%;
   height: 100%;
-  background-image: url('/img/blackBcg.png') !important;
+  background-image: url('/img/blackBcg.webp') !important;
   background-size: cover !important;
   background-position: center !important;
   background-repeat: no-repeat !important;
@@ -986,12 +987,14 @@ footer .gutena-forms-email-field input::placeholder {
     justify-content: center !important;
   }
   
+  #wlcmBcg h1,
   #wlcmBcg h2 {
     font-size: 24px !important;
     line-height: 1.3 !important;
   }
   
   /* Increase font size for Skynex Global text on small screens */
+  #wlcmBcg h1.wp-block-heading strong,
   #wlcmBcg h2.wp-block-heading strong {
     font-size: 32px !important;
   }
@@ -1148,7 +1151,7 @@ footer#contactForm form {
 /* Section Container */
 #values-section {
   background: var(--color-dark) !important;
-  background-image: url('/img/blackBcg.png') !important;
+  background-image: url('/img/blackBcg.webp') !important;
   background-size: cover !important;
   background-position: center !important;
   background-repeat: no-repeat !important;

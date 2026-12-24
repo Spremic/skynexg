@@ -372,62 +372,56 @@ function loadCountries(lang) {
     ]
   };
 
-  // Try to fetch from REST Countries API
-  fetch('https://restcountries.com/v3.1/all?fields=name,translations')
-    .then(response => {
-      if (!response.ok) throw new Error('API request failed');
-      return response.json();
-    })
-    .then(data => {
-      // Sort countries alphabetically
-      const countries = data
-        .map(country => {
-          // Get country name based on language
-          if (lang === 'sr') {
-            // Get Serbian translation and convert from Cyrillic to Latin
-            const serbianName = country.translations?.srp?.common || 
-                               country.translations?.srp?.official || 
-                               country.name.common;
-            return convertCyrillicToLatin(serbianName);
-          } else {
-            // English
+  // Populate fallback countries immediately; only fetch REST Countries API on focus
+  const fallbackList = fallbackCountries[lang] || fallbackCountries.en;
+  countrySelect.innerHTML = '';
+  fallbackList.forEach(countryName => {
+    const option = document.createElement('option');
+    option.value = countryName;
+    option.textContent = countryName;
+    countrySelect.appendChild(option);
+  });
+
+  if (countrySelect.dataset.apiLoaded) return;
+  countrySelect.addEventListener('focus', function fetchAllCountries() {
+    if (countrySelect.dataset.apiLoaded) return;
+    countrySelect.dataset.apiLoaded = 'true';
+    fetch('https://restcountries.com/v3.1/all?fields=name,translations')
+      .then(response => {
+        if (!response.ok) throw new Error('API request failed');
+        return response.json();
+      })
+      .then(data => {
+        const countries = data
+          .map(country => {
+            if (lang === 'sr') {
+              const serbianName = country.translations?.srp?.common ||
+                                 country.translations?.srp?.official ||
+                                 country.name.common;
+              return convertCyrillicToLatin(serbianName);
+            }
             return country.name.common;
+          })
+          .sort((a, b) => a.localeCompare(b, lang === 'sr' ? 'sr' : 'en'));
+
+        countrySelect.innerHTML = '';
+        const serbiaName = lang === 'sr' ? 'Srbija' : 'Serbia';
+        const serbiaOption = document.createElement('option');
+        serbiaOption.value = serbiaName;
+        serbiaOption.textContent = serbiaName;
+        countrySelect.appendChild(serbiaOption);
+
+        countries.forEach(countryName => {
+          if (countryName !== serbiaName && countryName.toLowerCase() !== 'serbia' && countryName.toLowerCase() !== 'srbija') {
+            const option = document.createElement('option');
+            option.value = countryName;
+            option.textContent = countryName;
+            countrySelect.appendChild(option);
           }
-        })
-        .sort((a, b) => a.localeCompare(b, lang === 'sr' ? 'sr' : 'en'));
-
-      // Populate select with countries
-      countrySelect.innerHTML = '';
-      
-      // Add Serbia/Srbija first
-      const serbiaName = lang === 'sr' ? 'Srbija' : 'Serbia';
-      const serbiaOption = document.createElement('option');
-      serbiaOption.value = serbiaName;
-      serbiaOption.textContent = serbiaName;
-      countrySelect.appendChild(serbiaOption);
-
-      // Add all other countries
-      countries.forEach(countryName => {
-        if (countryName !== serbiaName && countryName.toLowerCase() !== 'serbia' && countryName.toLowerCase() !== 'srbija') {
-          const option = document.createElement('option');
-          option.value = countryName;
-          option.textContent = countryName;
-          countrySelect.appendChild(option);
-        }
-      });
-    })
-    .catch(error => {
-      console.warn('Failed to load countries from API, using fallback list:', error);
-      // Use fallback list
-      const countries = fallbackCountries[lang] || fallbackCountries.en;
-      countrySelect.innerHTML = '';
-      countries.forEach(countryName => {
-        const option = document.createElement('option');
-        option.value = countryName;
-        option.textContent = countryName;
-        countrySelect.appendChild(option);
-      });
-    });
+        });
+      })
+      .catch(() => {});
+  }, { once: true, passive: true });
 }
 
 // Init

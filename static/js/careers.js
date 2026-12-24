@@ -252,12 +252,13 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
 
-    // Mobile menu functionality
+    // Mobile menu functionality (delegated to clone.js if already bound)
     function initMobileMenu() {
         const hamburgerBtn = document.getElementById('hamburgerBtn');
         const mobileMenu = document.getElementById('mobileMenu');
 
-        if (hamburgerBtn && mobileMenu) {
+        if (hamburgerBtn && mobileMenu && !hamburgerBtn.dataset.bound) {
+            hamburgerBtn.dataset.bound = 'true';
             function toggleMenuHandler(e) {
                 if (e) {
                     e.preventDefault();

@@ -503,7 +503,7 @@ html, body {
 /* === VALUES SECTION === */
 .values-section {
   background: var(--color-dark);
-  background-image: url('/img/blackBcg.png') !important;
+  background-image: url('/img/blackBcg.webp') !important;
   background-size: cover !important;
   background-position: center !important;
   background-repeat: no-repeat !important;
@@ -569,7 +569,7 @@ html, body {
 /* === PARTNERS & NETWORK SECTION === */
 .partners-network-section {
   background: transparent !important;
-  background-image: url('/img/blackBcg.png') !important;
+  background-image: url('/img/blackBcg.webp') !important;
   background-size: cover !important;
   background-position: center !important;
   background-repeat: no-repeat !important;
@@ -1153,7 +1153,7 @@ html, body {
   left: 0;
   right: 0;
   bottom: 0;
-  background-image: url('/img/footerBcg.png');
+  background-image: url('/img/footerBcg.webp');
   background-size: cover;
   background-position: center;
   background-attachment: fixed;

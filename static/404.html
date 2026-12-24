@@ -1,19 +1,21 @@
-<!DOCTYPE html>
-<html lang="sr">
+<!doctype html>
+<html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>404 - Stranica nije pronađena | Skynex Global</title>
-  
-  <link rel="icon" href="/img/favicon-32x32.png" type="image/png" sizes="32x32" />
-  <link rel="icon" href="/img/fav.png" type="image/png" sizes="64x64" />
-  
-  <link rel="stylesheet" href="/css/index.css" />
-  <link rel="stylesheet" href="/css/clone.css" />
-  <link rel="stylesheet" href="/css/custom-index.css" />
-  <link rel="stylesheet" href="/css/redesign.css" />
-  <link rel="stylesheet" href="/css/animations.css" />
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" />
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>404 — Page Not Found | Skynex Global</title>
+  <meta
+    name="description"
+    content="The requested page could not be found. Return to the Skynex Global homepage."
+  />
+  <!-- SSR:HEAD_SEO -->
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    rel="stylesheet"
+    href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;600;700&display=swap"
+  />
   
   <style>
     * {
@@ -224,16 +226,16 @@
     }
   </style>
 </head>
-<body>
+<body class="not-found-page">
   <div class="lang-toggle">
-    <select id="languageSelect" onchange="switchLanguage(this.value)">
+    <select id="languageSelect" aria-label="Select language" onchange="switchLanguage(this.value)">
       <option value="sr">SR</option>
       <option value="en">EN</option>
     </select>
   </div>
   
-  <a href="/" class="error-logo-link">
-    <img src="/img/logo-beli-edited.png" alt="Skynex Global" class="error-logo" />
+  <a href="/" class="error-logo-link" aria-label="Skynex Global Home">
+    <img src="/img/logo-beli-edited.webp" alt="Skynex Global Logo" width="60" height="60" decoding="async" class="error-logo" />
   </a>
   
   <div class="error-container">

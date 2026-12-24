@@ -17,15 +17,14 @@ const headerHTML = `
               class="wp-block-group is-layout-flex wp-block-group-is-layout-flex"
             >
               <div class="wp-block-site-logo">
-                <a href="/" class="custom-logo-link" rel="home"
+                <a href="/" class="custom-logo-link" rel="home" aria-label="Skynex Global Home"
                   ><img
                     width="100"
                     height="100"
-                    src="/img/logo-beli-edited.png"
+                    src="/img/logo-beli-edited.webp"
                     class="custom-logo"
-                    alt="nikolavujicic"
+                    alt="Skynex Global Logo"
                     decoding="async"
-                    sizes="(max-width: 100px) 100vw, 100px"
                 /></a>
               </div>
             </div>
@@ -212,8 +211,8 @@ const footerHTML = `
           <div class="footer-top">
             <!-- KOLONA 1 - IDENTITET (LEVO) -->
             <div class="footer-brand">
-              <a href="#wlcmBcg" class="footer-logo-link">
-                <img src="/img/logo-beli-edited.png" alt="Skynex Logo" class="footer-logo">
+              <a href="#wlcmBcg" class="footer-logo-link" aria-label="Skynex Global Top">
+                <img src="/img/logo-beli-edited.webp" alt="Skynex Global Logo" class="footer-logo" width="120" height="120" loading="lazy" decoding="async">
               </a>
               
               <!-- Newsletter Section -->
@@ -298,42 +297,33 @@ const footerHTML = `
       </footer>
 `;
 
-// Function to load header
+// Function to hydrate or inject header (SSR-aware, zero CLS)
 function loadHeader() {
   const headerPlaceholder = document.getElementById('header-placeholder');
   if (headerPlaceholder) {
-    headerPlaceholder.innerHTML = headerHTML;
+    if (!headerPlaceholder.querySelector('header')) {
+      headerPlaceholder.innerHTML = headerHTML;
+    }
 
-    // Add padding-top to body to account for fixed header
-    document.body.style.paddingTop = '120px'; // Approximate header height
-
-    // Initialize hamburger menu after header is loaded
-    setTimeout(() => {
-      initializeHamburgerMenu();
-    }, 100);
-
-    // Initialize desktop navigation links after header is loaded
+    // Initialize header interactions immediately (no artificial 100ms delay)
+    initializeHamburgerMenu();
     initializeDesktopNavLinks();
-
-    // Initialize language selectors after header is loaded
     initializeLanguageSelectors();
   }
 }
 
-// Function to load footer
+// Function to hydrate or inject footer (SSR-aware, zero CLS)
 function loadFooter() {
   const footerPlaceholder = document.getElementById('footer-placeholder');
   if (footerPlaceholder) {
-    footerPlaceholder.innerHTML = footerHTML;
-    
-    // Initialize footer functionality after footer is loaded
+    if (!footerPlaceholder.querySelector('footer')) {
+      footerPlaceholder.innerHTML = footerHTML;
+    }
+
+    // Initialize footer functionality immediately
     initializeFooterLinks();
     initializeNewsletterForm();
-    
-    // Initialize YouTube toast after footer is loaded
-    setTimeout(() => {
-      initializeYouTubeToast();
-    }, 100);
+    initializeYouTubeToast();
   }
 }
 
@@ -342,11 +332,13 @@ function initializeHamburgerMenu() {
   const hamburgerBtn = document.getElementById('hamburgerBtn');
   const mobileMenu = document.getElementById('mobileMenu');
 
-  if (hamburgerBtn && mobileMenu) {
+  if (hamburgerBtn && mobileMenu && !hamburgerBtn.dataset.bound) {
+    hamburgerBtn.dataset.bound = 'true';
     // Jednostavno toggle na klik
     hamburgerBtn.addEventListener('click', function() {
       hamburgerBtn.classList.toggle('active');
       mobileMenu.classList.toggle('active');
+      hamburgerBtn.setAttribute('aria-expanded', String(mobileMenu.classList.contains('active')));
       
       // Blokiraj scroll kada je meni otvoren
       if (mobileMenu.classList.contains('active')) {
@@ -420,6 +412,7 @@ function initializeLanguageSelectors() {
 // Handle language change (this will be called by index.js if it exists)
 function handleLanguageChange(lang) {
   localStorage.setItem('lang', lang);
+  document.documentElement.lang = lang === 'sr' ? 'sr' : 'en';
   
   // If index.js translatePage function exists, call it
   if (typeof translatePage === 'function') {
@@ -1022,8 +1015,8 @@ function initializeScrollToTopButton() {
     // Initial check
     toggleScrollButton();
     
-    // Listen for scroll events
-    window.addEventListener('scroll', toggleScrollButton);
+    // Listen for scroll events (passive for 60fps scrolling)
+    window.addEventListener('scroll', toggleScrollButton, { passive: true });
     
     // Smooth scroll to top on click
     scrollToTopBtn.addEventListener('click', function(e) {
@@ -1084,28 +1077,19 @@ function initializeYouTubeToast() {
       
       toastContainer.appendChild(toastElement);
       
-      // Initialize and show toast (check if Bootstrap is available)
-      if (typeof bootstrap !== 'undefined' && bootstrap.Toast) {
-        const toast = new bootstrap.Toast(toastElement, {
-          autohide: true,
-          delay: 5000
-        });
-        
-        toast.show();
-        
-        // Remove toast element after it's hidden
-        toastElement.addEventListener('hidden.bs.toast', function() {
-          toastElement.remove();
-        });
-      } else {
-        // Fallback if Bootstrap is not loaded yet
-        console.warn('Bootstrap Toast not available');
-        toastElement.style.display = 'block';
-        setTimeout(() => {
-          toastElement.style.opacity = '0';
-          setTimeout(() => toastElement.remove(), 300);
-        }, 5000);
+      // Show toast with lightweight native vanilla JS (zero Bootstrap JS dependency)
+      const closeBtn = toastElement.querySelector('.btn-close');
+      let autoHideTimer = null;
+      const dismissToast = () => {
+        if (autoHideTimer) clearTimeout(autoHideTimer);
+        toastElement.style.opacity = '0';
+        toastElement.style.transform = 'translateX(16px)';
+        setTimeout(() => toastElement.remove(), 300);
+      };
+      if (closeBtn) {
+        closeBtn.addEventListener('click', dismissToast);
       }
+      autoHideTimer = setTimeout(dismissToast, 5000);
     });
   }
 }

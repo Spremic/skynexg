@@ -896,6 +896,9 @@ function translatePage(lang) {
       }
     });
   }
+  // Sync document language attribute for SEO & accessibility
+  document.documentElement.lang = lang === 'sr' ? 'sr' : 'en';
+
   // Language selectors
   const desktopLangSelect = document.getElementById('languageSelect');
   const mobileLangSelect = document.getElementById('mobileLanguageSelect');
@@ -1295,7 +1298,8 @@ function translatePage(lang) {
     const strongEls = Array.from(document.querySelectorAll('.wp-block-button__link strong, .wp-block-buttons .wp-block-button__link strong strong'));
     strongEls.forEach(strongEl => {
       const btn = strongEl.closest('a, button');
-      if (!btn) return;
+      if (!btn || btn.dataset.scrollBound) return;
+      btn.dataset.scrollBound = 'true';
 
       // Prefer actual href on anchor tags
       const href = btn.getAttribute ? btn.getAttribute('href') : null;
@@ -1379,8 +1383,9 @@ document.addEventListener('DOMContentLoaded', function () {
   let lang = localStorage.getItem('lang') || 'en';
   translatePage(lang);
 
-  // Load countries from REST Countries API
-  loadCountries(lang);
+  // Populate countries immediately from fast local list/cache; lazy-fetch full API only when needed
+  loadCountries(lang, false);
+  setupLazyCountriesFetch();
 
   // Sync language selectors and translate on change
   const desktopLanguageSelect = document.getElementById('languageSelect');
@@ -1470,12 +1475,42 @@ function convertCyrillicToLatin(text) {
   return text.split('').map(char => cyrillicToLatin[char] || char).join('');
 }
 
-// Load countries from REST Countries API
-function loadCountries(lang) {
+// Lazy-fetch full country list only when user approaches contact form or focuses select (0ms initial page impact)
+let countriesApiFetched = false;
+function setupLazyCountriesFetch() {
+  const countrySelect = document.getElementById('countrySelect');
+  const contactSection = document.getElementById('contactForm');
+  if (!countrySelect) return;
+
+  const triggerFetch = () => {
+    if (countriesApiFetched) return;
+    countriesApiFetched = true;
+    const currentLang = localStorage.getItem('lang') || 'en';
+    loadCountries(currentLang, true);
+  };
+
+  countrySelect.addEventListener('focus', triggerFetch, { once: true, passive: true });
+  countrySelect.addEventListener('pointerdown', triggerFetch, { once: true, passive: true });
+
+  if (contactSection && 'IntersectionObserver' in window) {
+    const obs = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) {
+        obs.disconnect();
+        triggerFetch();
+      }
+    }, { rootMargin: '300px 0px' });
+    obs.observe(contactSection);
+  }
+}
+
+// Load countries (instant local/cached render + optional lazy REST Countries API upgrade)
+function loadCountries(lang, allowNetwork = false) {
   const countrySelect = document.getElementById('countrySelect');
   if (!countrySelect) return;
 
-  // Fallback country list in both languages
+  const CACHE_KEY = 'skynexg_countries_cache_v1';
+  const CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
   const fallbackCountries = {
     en: [
       "Serbia", "United States", "United Kingdom", "Germany", "France", 
@@ -1498,61 +1533,79 @@ function loadCountries(lang) {
     ]
   };
 
-  // Try to fetch from REST Countries API
+  const renderCountryOptions = (list) => {
+    const prevValue = countrySelect.value;
+    countrySelect.innerHTML = '';
+    const serbiaName = lang === 'sr' ? 'Srbija' : 'Serbia';
+    const serbiaOption = document.createElement('option');
+    serbiaOption.value = serbiaName;
+    serbiaOption.textContent = serbiaName;
+    countrySelect.appendChild(serbiaOption);
+
+    list.forEach((countryName) => {
+      if (
+        countryName &&
+        countryName !== serbiaName &&
+        countryName.toLowerCase() !== 'serbia' &&
+        countryName.toLowerCase() !== 'srbija'
+      ) {
+        const option = document.createElement('option');
+        option.value = countryName;
+        option.textContent = countryName;
+        countrySelect.appendChild(option);
+      }
+    });
+
+    if (prevValue && Array.from(countrySelect.options).some((o) => o.value === prevValue)) {
+      countrySelect.value = prevValue;
+    }
+  };
+
+  // 1. Check 7-day localStorage cache first (0ms network)
+  try {
+    const raw = localStorage.getItem(CACHE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && Date.now() - parsed.ts < CACHE_TTL_MS && Array.isArray(parsed[lang]) && parsed[lang].length > 30) {
+        countriesApiFetched = true;
+        renderCountryOptions(parsed[lang]);
+        return;
+      }
+    }
+  } catch (e) {}
+
+  // 2. Immediately populate with fast fallback list so form is usable at 0ms
+  renderCountryOptions(fallbackCountries[lang] || fallbackCountries.en);
+
+  if (!allowNetwork) return;
+
+  // 3. Lazy-upgrade from REST Countries API only when user scrolls near contact form or focuses input
   fetch('https://restcountries.com/v3.1/all?fields=name,translations')
     .then(response => {
       if (!response.ok) throw new Error('API request failed');
       return response.json();
     })
     .then(data => {
-      // Sort countries alphabetically
-      const countries = data
+      const enList = data
+        .map(country => country.name.common)
+        .sort((a, b) => a.localeCompare(b, 'en'));
+      const srList = data
         .map(country => {
-          // Get country name based on language
-          if (lang === 'sr') {
-            // Get Serbian translation and convert from Cyrillic to Latin
-            const serbianName = country.translations?.srp?.common || 
-                               country.translations?.srp?.official || 
-                               country.name.common;
-            return convertCyrillicToLatin(serbianName);
-          } else {
-            // English
-            return country.name.common;
-          }
+          const serbianName = country.translations?.srp?.common ||
+                             country.translations?.srp?.official ||
+                             country.name.common;
+          return convertCyrillicToLatin(serbianName);
         })
-        .sort((a, b) => a.localeCompare(b, lang === 'sr' ? 'sr' : 'en'));
+        .sort((a, b) => a.localeCompare(b, 'sr'));
 
-      // Populate select with countries
-      countrySelect.innerHTML = '';
-      
-      // Add Serbia/Srbija first
-      const serbiaName = lang === 'sr' ? 'Srbija' : 'Serbia';
-      const serbiaOption = document.createElement('option');
-      serbiaOption.value = serbiaName;
-      serbiaOption.textContent = serbiaName;
-      countrySelect.appendChild(serbiaOption);
+      try {
+        localStorage.setItem(CACHE_KEY, JSON.stringify({ ts: Date.now(), en: enList, sr: srList }));
+      } catch (e) {}
 
-      // Add all other countries
-      countries.forEach(countryName => {
-        if (countryName !== serbiaName && countryName.toLowerCase() !== 'serbia' && countryName.toLowerCase() !== 'srbija') {
-          const option = document.createElement('option');
-          option.value = countryName;
-          option.textContent = countryName;
-          countrySelect.appendChild(option);
-        }
-      });
+      renderCountryOptions(lang === 'sr' ? srList : enList);
     })
-    .catch(error => {
-      console.warn('Failed to load countries from API, using fallback list:', error);
-      // Use fallback list
-      const countries = fallbackCountries[lang] || fallbackCountries.en;
-      countrySelect.innerHTML = '';
-      countries.forEach(countryName => {
-        const option = document.createElement('option');
-        option.value = countryName;
-        option.textContent = countryName;
-        countrySelect.appendChild(option);
-      });
+    .catch(() => {
+      // Fallback already populated
     });
 }
 

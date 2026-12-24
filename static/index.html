@@ -1,61 +1,41 @@
-<!DOCTYPE html>
-<!-- saved from url=(0014)about:internet -->
-<html lang="en-US">
+<!doctype html>
+<html lang="en">
   <head>
-    <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
-
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="robots" content="max-image-preview:large" />
-
-    <title>Početna - Skynex Global</title>
-
-    <link
-      rel="icon"
-      href="/img/favicon-32x32.png"
-      type="image/png"
-      sizes="32x32"
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Skynex Global | Education, Media &amp; Technology Ecosystem</title>
+    <meta
+      name="description"
+      content="Skynex Global is a next-generation strategic ecosystem uniting IRIS Education, Buzzy Global Media, and Skynex Technologies to build long-term systems for society."
     />
-    <link rel="icon" href="/img/fav.png" type="image/png" sizes="64x64" />
+    <!-- SSR:HEAD_SEO -->
 
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Exo+2:wght@400;500;600;700&family=Roboto:ital,wght@0,300;0,400;0,500;0,700;1,400&display=swap"
+    />
+
+    <!-- CSS -->
     <link rel="stylesheet" href="/css/index.css" />
     <link rel="stylesheet" href="/css/clone.css" />
     <link rel="stylesheet" href="/css/custom-index.css" />
     <link rel="stylesheet" href="/css/redesign.css" />
     <link rel="stylesheet" href="/css/animations.css" />
     <link rel="stylesheet" href="/css/loader.css" />
-    <!-- Bootstrap CSS -->
-    <link
-      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css"
-      rel="stylesheet"
-    />
 
-    <!-- Google ознака (gtag.js) -->
-    <!-- <script
-      async
-      src=" https://www.googletagmanager.com/gtag/js?id=G-0CQQSVZZZ2 "
-    ></script> -->
-    <script>
-      window.dataLayer = window.dataLayer || [];
-      function gtag() {
-        dataLayer.push(arguments);
-      }
-      gtag("js", new Date());
-      gtag("config", "G-0CQQSVZZZ2");
-    </script>
+    <!-- Session-aware Page Loader (runs before first paint, zero flash on navigation) -->
+    <script src="/js/loader.js"></script>
   </head>
 
   <body class="blog wp-custom-logo wp-embed-responsive wp-theme-dripfix">
-    <!-- Page Loader -->
-    <div id="page-loader" class="page-loader">
-      <img src="/img/logo-beli-edited.png" alt="Skynex Global" class="loader-logo" />
-    </div>
-
-    <a class="skip-link screen-reader-text" id="wp-skip-link"
+    <a class="skip-link screen-reader-text" id="wp-skip-link" href="#wp--skip-link--target"
       >Skip to content</a
     >
     <div class="wp-site-blocks">
-      <!-- Header will be loaded dynamically by clone.js -->
-      <div id="header-placeholder"></div>
+      <!-- Header SSR (hydrated by clone.js) -->
+      <div id="header-placeholder"><!-- SSR:HEADER --></div>
 
       <div
         class="wp-block-group is-layout-flow wp-block-group-is-layout-flow"
@@ -91,12 +71,12 @@
                     <div
                       class="wp-block-group has-global-padding is-layout-constrained wp-block-group-is-layout-constrained"
                     >
-                      <h2
+                      <h1
                         class="wp-block-heading reveal fade-in-up"
                         style="font-size: 57px; line-height: 1"
                       >
                         <strong>Skynex Global</strong>
-                      </h2>
+                      </h1>
 
                       <p
                         class="has-regular-font-size reveal fade-in-up reveal-delay-100"
@@ -502,7 +482,14 @@
               id="iris-education-block"
             >
               <div class="sta-radimo-image">
-                <img src="/img/irisEducation.png" alt="IRIS Education" />
+                <img
+                  src="/img/irisEducation.webp"
+                  alt="IRIS Education — Interdisciplinary Educational Model"
+                  width="700"
+                  height="600"
+                  loading="lazy"
+                  decoding="async"
+                />
               </div>
               <div class="sta-radimo-content">
                 <div class="sta-radimo-icon">
@@ -574,7 +561,14 @@
                 </p>
               </div>
               <div class="sta-radimo-image">
-                <img src="/img/media.png" alt="Buzzy Global Media" />
+                <img
+                  src="/img/media.webp"
+                  alt="Buzzy Global Media — Responsible Independent Media"
+                  width="573"
+                  height="860"
+                  loading="lazy"
+                  decoding="async"
+                />
               </div>
             </div>
 
@@ -584,7 +578,14 @@
               id="skynex-tech-block"
             >
               <div class="sta-radimo-image">
-                <img src="/img/tech.png" alt="Skynex Technologies" />
+                <img
+                  src="/img/tech.webp"
+                  alt="Skynex Technologies — Applied Technology and Future Systems"
+                  width="960"
+                  height="640"
+                  loading="lazy"
+                  decoding="async"
+                />
               </div>
               <div class="sta-radimo-content">
                 <div class="sta-radimo-icon">
@@ -659,23 +660,39 @@
                 <div class="partners-logos-section">
                   <div class="partners-logos-grid">
                     <img
-                      src="/img/dobriLjudi.jpeg"
-                      alt="Partner 1"
+                      src="/img/dobriLjudi.webp"
+                      alt="Dobri Ljudi — Skynex Global Network Partner"
+                      width="400"
+                      height="380"
+                      loading="lazy"
+                      decoding="async"
                       class="partner-logo"
                     />
                     <img
-                      src="/img/studioMM.jpeg"
-                      alt="Partner 2"
+                      src="/img/studioMM.webp"
+                      alt="Studio MM — Skynex Global Network Partner"
+                      width="480"
+                      height="290"
+                      loading="lazy"
+                      decoding="async"
                       class="partner-logo"
                     />
                     <img
-                      src="/img/zavodZaKulturu.jpeg"
-                      alt="Partner 3"
+                      src="/img/zavodZaKulturu.webp"
+                      alt="Zavod za kulturu — Skynex Global Network Partner"
+                      width="418"
+                      height="480"
+                      loading="lazy"
+                      decoding="async"
                       class="partner-logo"
                     />
                     <img
-                      src="/img/scilynx_logo_light.png"
-                      alt="Partner 4"
+                      src="/img/scilynx_logo_light.webp"
+                      alt="SciLynx — Skynex Global Network Partner"
+                      width="500"
+                      height="162"
+                      loading="lazy"
+                      decoding="async"
                       class="partner-logo"
                     />
                   </div>
@@ -1059,16 +1076,12 @@
         </div>
       </footer>
 
-      <!-- Footer will be loaded dynamically by clone.js -->
-      <div id="footer-placeholder"></div>
+      <!-- Footer SSR (hydrated by clone.js) -->
+      <div id="footer-placeholder"><!-- SSR:FOOTER --></div>
     </div>
 
-
-    <!-- Bootstrap JS -->
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="/js/loader.js"></script>
-    <script src="/js/clone.js"></script>
-    <script src="/js/index.js"></script>
-    <script src="/js/animations.js"></script>
+    <script src="/js/clone.js" defer></script>
+    <script src="/js/index.js" defer></script>
+    <script src="/js/animations.js" defer></script>
   </body>
 </html>

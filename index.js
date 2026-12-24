@@ -1,63 +1,273 @@
 const express = require("express");
 const path = require("path");
-const bodyParser = require("body-parser");
+const compression = require("compression");
+const helmet = require("helmet");
+const { rateLimit } = require("express-rate-limit");
 const nodemailer = require("nodemailer");
 require("dotenv").config();
+
 const { getEmailTemplate } = require("./emailTemplates");
+const {
+  SITE_URL,
+  renderHomePage,
+  renderMediaPage,
+  renderCareersPage,
+  renderLegalPage,
+  renderProductsPage,
+  renderNotFoundPage,
+  generateSitemapXml,
+  generateRobotsTxt,
+  generateLlmsTxt,
+} = require("./utils/seo");
 
-const port = process.env.PORT || 3000;
+// ==========================================
+// Init app
+// ==========================================
+const app = express();
+app.set("trust proxy", 1);
 
-// Determine which company inbox should receive the inquiry
+let PRIMARY_HOST = "skynexg.com";
+try {
+  PRIMARY_HOST = new URL(SITE_URL).hostname.toLowerCase();
+} catch (_) {}
+
+// ==========================================
+// COMPRESSION + SECURITY & SEO HTTP HEADERS
+// ==========================================
+app.use(compression({ threshold: 1024 }));
+
+app.use(
+  helmet({
+    contentSecurityPolicy: false,
+    crossOriginEmbedderPolicy: false,
+    crossOriginResourcePolicy: { policy: "cross-origin" },
+    referrerPolicy: { policy: "strict-origin-when-cross-origin" },
+  })
+);
+app.disable("x-powered-by");
+
+app.use((req, res, next) => {
+  res.setHeader(
+    "Permissions-Policy",
+    "camera=(), microphone=(), geolocation=(), interest-cohort=()"
+  );
+  next();
+});
+
+// ==========================================
+// CANONICAL URL NORMALIZATION (301 REDIRECTS)
+// Prevents www / trailing-slash / .html duplicate indexing
+// ==========================================
+const HTML_DUPLICATE_MAP = {
+  "/index.html": "/",
+  "/static/index.html": "/",
+  "/media.html": "/media",
+  "/static/media.html": "/media",
+  "/careers.html": "/careers",
+  "/static/careers.html": "/careers",
+  "/legal.html": "/legal",
+  "/static/legal.html": "/legal",
+  "/products.html": "/products",
+  "/static/products.html": "/products",
+};
+
+app.use((req, res, next) => {
+  if (req.method !== "GET" && req.method !== "HEAD") return next();
+
+  // 1. Canonical host: www.skynexg.com -> https://skynexg.com
+  const host = (req.hostname || "").toLowerCase();
+  if (host === `www.${PRIMARY_HOST}`) {
+    return res.redirect(301, `${SITE_URL}${req.originalUrl}`);
+  }
+
+  // 2. Block direct access to 404.html as 200 OK
+  if (req.path === "/404.html" || req.path === "/static/404.html") {
+    const { html } = renderNotFoundPage();
+    res.setHeader("Content-Type", "text/html; charset=utf-8");
+    res.setHeader("Content-Language", "en");
+    res.setHeader("X-Robots-Tag", "noindex, nofollow");
+    res.setHeader("Cache-Control", "no-store");
+    return res.status(404).send(html);
+  }
+
+  // 3. Redirect legacy/direct .html paths to clean canonical URLs
+  const lowerPath = req.path.toLowerCase();
+  if (HTML_DUPLICATE_MAP[lowerPath]) {
+    return res.redirect(301, HTML_DUPLICATE_MAP[lowerPath]);
+  }
+
+  // 4. Normalize trailing slashes on non-root routes (except static asset paths)
+  if (
+    req.path.length > 1 &&
+    req.path.endsWith("/") &&
+    !req.path.startsWith("/static/")
+  ) {
+    const cleanPath = req.path.replace(/\/+$/, "");
+    const qsIndex = req.originalUrl.indexOf("?");
+    const qs = qsIndex !== -1 ? req.originalUrl.slice(qsIndex) : "";
+    return res.redirect(301, `${cleanPath}${qs}`);
+  }
+
+  next();
+});
+
+// ==========================================
+// RATE LIMITING & API NOINDEX
+// ==========================================
+const apiLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 300,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, message: "Too many requests. Please slow down." },
+});
+
+const formLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 6,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message:
+      "You have submitted too many requests in a short period. Please try again in 15 minutes.",
+  },
+});
+
+app.use("/api", (req, res, next) => {
+  res.setHeader("X-Robots-Tag", "noindex, nofollow");
+  next();
+});
+app.use("/api/contact", formLimiter);
+app.use("/api/newsletter", formLimiter);
+app.use("/api", apiLimiter);
+
+// ==========================================
+// SEO TECHNICAL ENDPOINTS (robots.txt, sitemap.xml, llms.txt, manifest)
+// ==========================================
+app.get("/robots.txt", (req, res) => {
+  res.setHeader("Content-Type", "text/plain; charset=utf-8");
+  res.setHeader(
+    "Cache-Control",
+    "public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400"
+  );
+  res.send(generateRobotsTxt());
+});
+
+app.get("/sitemap.xml", (req, res) => {
+  res.setHeader("Content-Type", "application/xml; charset=utf-8");
+  res.setHeader(
+    "Cache-Control",
+    "public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400"
+  );
+  res.send(generateSitemapXml());
+});
+
+app.get("/llms.txt", (req, res) => {
+  res.setHeader("Content-Type", "text/plain; charset=utf-8");
+  res.setHeader(
+    "Cache-Control",
+    "public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400"
+  );
+  res.send(generateLlmsTxt());
+});
+
+app.get("/site.webmanifest", (req, res) => {
+  res.setHeader("Content-Type", "application/manifest+json; charset=utf-8");
+  res.setHeader(
+    "Cache-Control",
+    "public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400"
+  );
+  res.sendFile(path.join(__dirname, "static", "site.webmanifest"));
+});
+
+// ==========================================
+// STATIC FILE SERVING (index: false so SSR always renders HTML routes)
+// ==========================================
+const staticCacheOptions = {
+  maxAge: "7d",
+  etag: true,
+  index: false,
+  setHeaders(res, filePath) {
+    if (/\.(webp|avif|png|jpe?g|svg|ico|woff2?)$/i.test(filePath)) {
+      res.setHeader(
+        "Cache-Control",
+        "public, max-age=604800, s-maxage=604800, stale-while-revalidate=86400"
+      );
+    } else {
+      res.setHeader(
+        "Cache-Control",
+        "public, max-age=86400, s-maxage=86400, stale-while-revalidate=86400"
+      );
+    }
+  },
+};
+
+const staticRoot = path.join(__dirname, "static");
+app.use("/css", express.static(path.join(staticRoot, "css"), staticCacheOptions));
+app.use("/img", express.static(path.join(staticRoot, "img"), staticCacheOptions));
+app.use("/js", express.static(path.join(staticRoot, "js"), staticCacheOptions));
+app.use("/brand", express.static(path.join(staticRoot, "brand"), staticCacheOptions));
+app.use("/static", express.static(staticRoot, staticCacheOptions));
+app.use(express.static(staticRoot, staticCacheOptions));
+
+// ==========================================
+// BODY PARSING
+// ==========================================
+app.use(express.urlencoded({ extended: true, limit: "2mb" }));
+app.use(express.json({ limit: "2mb" }));
+
+// ==========================================
+// SSR HTML RESPONSE HELPER
+// ==========================================
+function sendSeoHtml(res, { html, canonicalUrl, noindex }, status = 200) {
+  res.setHeader("Content-Type", "text/html; charset=utf-8");
+  res.setHeader("Content-Language", "en");
+  if (status === 200 && canonicalUrl && !noindex) {
+    res.setHeader("Link", `<${canonicalUrl}>; rel="canonical"`);
+    res.setHeader(
+      "Cache-Control",
+      "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400"
+    );
+  } else {
+    res.setHeader("X-Robots-Tag", "noindex, nofollow");
+    res.setHeader("Cache-Control", "no-store");
+  }
+  return res.status(status).send(html);
+}
+
+// ==========================================
+// PUBLIC SSR ROUTES — Skynex Global
+// ==========================================
+app.get("/", (req, res) => sendSeoHtml(res, renderHomePage()));
+app.get("/media", (req, res) => sendSeoHtml(res, renderMediaPage()));
+app.get("/careers", (req, res) => sendSeoHtml(res, renderCareersPage()));
+app.get("/legal", (req, res) => sendSeoHtml(res, renderLegalPage()));
+app.get("/products", (req, res) => sendSeoHtml(res, renderProductsPage()));
+
+// ==========================================
+// EMAIL HELPERS & PUBLIC API
+// ==========================================
+const escapeEmailHtml = (val) =>
+  String(val || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
+
 const getRecipientForCategory = (category) => {
   const normalized = (category || "").trim().toLowerCase();
-
-  // Explicit mapping for all categories
   const map = {
-    "car reservation": "booking@rentacar.com",
-    "long-term rental": "sales@rentacar.com",
-    "airport transfer": "transfer@rentacar.com",
-    "corporate partnership": "b2b@rentacar.com",
-    "careers": "hr@rentacar.com",
-    "other": "info@rentacar.com",
+    "careers": "careers@skynexg.com",
+    "media & press": "media@skynexg.com",
+    "media": "media@skynexg.com",
+    "legal & ip": "legal@skynexg.com",
     "other": "info@skynexg.com",
     "other / general inquiry": "info@skynexg.com",
   };
-
   return map[normalized] || "info@skynexg.com";
 };
-
-const app = express();
-app.use(express.static(__dirname + "/static/css"));
-app.use(express.static(__dirname + "/static/img"));
-app.use(express.static(__dirname + "/static/js"));
-app.use("/", express.static(path.join(__dirname, "static")));
-app.use(bodyParser.json());
-app.use(bodyParser.urlencoded({ extended: true }));
-
-// Route for home page
-app.get("/", (req, res) => {
-  res.sendFile(path.join(__dirname, "static", "index.html"));
-});
-
-// Route for legal page
-app.get("/legal", (req, res) => {
-  res.sendFile(path.join(__dirname, "static", "legal.html"));
-});
-
-// Route for products page
-app.get("/products", (req, res) => {
-  res.sendFile(path.join(__dirname, "static", "products.html"));
-});
-
-// Route for media page
-app.get("/media", (req, res) => {
-  res.sendFile(path.join(__dirname, "static", "media.html"));
-});
-
-// Route for careers page
-app.get("/careers", (req, res) => {
-  res.sendFile(path.join(__dirname, "static", "careers.html"));
-});
 
 // Contact form submission endpoint
 app.post("/api/contact", async (req, res) => {
@@ -71,18 +281,16 @@ app.post("/api/contact", async (req, res) => {
       f_3, // country
       purpose_inquiry,
       message,
-      language // language from frontend
+      language,
     } = req.body;
 
-    // Validation
     if (!first_name || !last_name || !f_0 || !purpose_inquiry || !message) {
-      return res.status(400).json({ 
-        success: false, 
-        message: "Molimo popunite sva obavezna polja." 
+      return res.status(400).json({
+        success: false,
+        message: "Molimo popunite sva obavezna polja.",
       });
     }
 
-    // Configure nodemailer transporter
     const transporter = nodemailer.createTransport({
       service: "gmail",
       auth: {
@@ -91,7 +299,6 @@ app.post("/api/contact", async (req, res) => {
       },
     });
 
-    // Get email template based on category and language
     const emailData = {
       first_name,
       last_name,
@@ -99,12 +306,15 @@ app.post("/api/contact", async (req, res) => {
       phone: subject,
       company_name: f_1,
       country: f_3,
-      message
+      message,
     };
 
-    const { subject: emailSubject, html: emailHtml } = getEmailTemplate(purpose_inquiry, emailData, language || 'sr');
+    const { subject: emailSubject, html: emailHtml } = getEmailTemplate(
+      purpose_inquiry,
+      emailData,
+      language || "sr"
+    );
 
-    // Email options - send to user
     const userMailOptions = {
       from: `"Skynex Global" <${process.env.EMAIL_USER}>`,
       to: f_0,
@@ -112,7 +322,6 @@ app.post("/api/contact", async (req, res) => {
       html: emailHtml,
     };
 
-    // Email options - notification to company
     const companyMailOptions = {
       from: `"Skynex Global Contact Form" <${process.env.EMAIL_USER}>`,
       to: getRecipientForCategory(purpose_inquiry),
@@ -139,31 +348,31 @@ app.post("/api/contact", async (req, res) => {
             <div class="content">
               <div class="field">
                 <div class="label">Category:</div>
-                <div class="value">${purpose_inquiry}</div>
+                <div class="value">${escapeEmailHtml(purpose_inquiry)}</div>
               </div>
               <div class="field">
                 <div class="label">Name:</div>
-                <div class="value">${first_name} ${last_name}</div>
+                <div class="value">${escapeEmailHtml(first_name)} ${escapeEmailHtml(last_name)}</div>
               </div>
               <div class="field">
                 <div class="label">E-mail:</div>
-                <div class="value">${f_0}</div>
+                <div class="value">${escapeEmailHtml(f_0)}</div>
               </div>
               <div class="field">
                 <div class="label">Phone:</div>
-                <div class="value">${subject || 'N/A'}</div>
+                <div class="value">${escapeEmailHtml(subject || "N/A")}</div>
               </div>
               <div class="field">
                 <div class="label">Company:</div>
-                <div class="value">${f_1 || 'N/A'}</div>
+                <div class="value">${escapeEmailHtml(f_1 || "N/A")}</div>
               </div>
               <div class="field">
                 <div class="label">Country:</div>
-                <div class="value">${f_3 || 'N/A'}</div>
+                <div class="value">${escapeEmailHtml(f_3 || "N/A")}</div>
               </div>
               <div class="field">
                 <div class="label">Message:</div>
-                <div class="value">${message}</div>
+                <div class="value">${escapeEmailHtml(message)}</div>
               </div>
             </div>
           </div>
@@ -172,22 +381,21 @@ app.post("/api/contact", async (req, res) => {
       `,
     };
 
-    // Send both emails in parallel for maximum speed
     await Promise.all([
       transporter.sendMail(userMailOptions),
-      transporter.sendMail(companyMailOptions)
+      transporter.sendMail(companyMailOptions),
     ]);
 
-    res.status(200).json({ 
-      success: true, 
-      message: "Vaša poruka je uspešno poslata!" 
+    res.status(200).json({
+      success: true,
+      message: "Vaša poruka je uspešno poslata!",
     });
-
   } catch (error) {
     console.error("Error sending email:", error);
-    res.status(500).json({ 
-      success: false, 
-      message: "Došlo je do greške pri slanju poruke. Molimo pokušajte ponovo." 
+    res.status(500).json({
+      success: false,
+      message:
+        "Došlo je do greške pri slanju poruke. Molimo pokušajte ponovo.",
     });
   }
 });
@@ -197,28 +405,27 @@ app.post("/api/newsletter", async (req, res) => {
   try {
     const { email, language } = req.body;
 
-    // Validation
     if (!email || !email.trim()) {
-      return res.status(400).json({ 
-        success: false, 
-        message: language === 'en' 
-          ? "Email address is required." 
-          : "Email adresa je obavezna." 
+      return res.status(400).json({
+        success: false,
+        message:
+          language === "en"
+            ? "Email address is required."
+            : "Email adresa je obavezna.",
       });
     }
 
-    // Basic email validation
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(email.trim())) {
-      return res.status(400).json({ 
-        success: false, 
-        message: language === 'en' 
-          ? "Please enter a valid email address." 
-          : "Molimo unesite validnu email adresu." 
+      return res.status(400).json({
+        success: false,
+        message:
+          language === "en"
+            ? "Please enter a valid email address."
+            : "Molimo unesite validnu email adresu.",
       });
     }
 
-    // Configure nodemailer transporter
     const transporter = nodemailer.createTransport({
       service: "gmail",
       auth: {
@@ -227,15 +434,15 @@ app.post("/api/newsletter", async (req, res) => {
       },
     });
 
-    const lang = language === 'en' ? 'en' : 'sr';
+    const lang = language === "en" ? "en" : "sr";
 
-    // Newsletter confirmation email to user
     const userMailOptions = {
       from: `"Skynex Global" <${process.env.EMAIL_USER}>`,
       to: email.trim(),
-      subject: lang === 'en' 
-        ? "Thank You for Subscribing to Skynex Global Newsletter" 
-        : "Hvala vam što ste se pretplatili na Skynex Global Newsletter",
+      subject:
+        lang === "en"
+          ? "Thank You for Subscribing to Skynex Global Newsletter"
+          : "Hvala vam što ste se pretplatili na Skynex Global Newsletter",
       html: `
         <!DOCTYPE html>
         <html lang="${lang}">
@@ -243,86 +450,21 @@ app.post("/api/newsletter", async (req, res) => {
           <meta charset="UTF-8">
           <meta name="viewport" content="width=device-width, initial-scale=1.0">
           <style>
-            body {
-              margin: 0;
-              padding: 0;
-              font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-              background-color: #f4f4f4;
-            }
-            .email-container {
-              max-width: 600px;
-              margin: 0 auto;
-              background-color: #ffffff;
-            }
-            .header {
-              background-color: #000000;
-              padding: 40px 30px;
-              text-align: center;
-            }
-            .logo {
-              font-size: 28px;
-              font-weight: 700;
-              color: #FDB913;
-              letter-spacing: 1px;
-              margin: 0;
-            }
-            .tagline {
-              font-size: 11px;
-              color: #ffffff;
-              margin-top: 8px;
-              letter-spacing: 2px;
-              text-transform: uppercase;
-            }
-            .content {
-              padding: 40px 30px;
-              color: #333333;
-              line-height: 1.6;
-            }
-            .greeting {
-              font-size: 16px;
-              margin-bottom: 20px;
-              color: #000000;
-            }
-            .message-text {
-              font-size: 15px;
-              color: #333333;
-              margin-bottom: 15px;
-            }
-            .signature {
-              margin-top: 30px;
-              padding-top: 20px;
-              border-top: 1px solid #e0e0e0;
-            }
-            .signature-name {
-              font-weight: 600;
-              color: #000000;
-              margin-bottom: 5px;
-            }
-            .signature-tagline {
-              font-size: 12px;
-              color: #666666;
-              font-style: italic;
-            }
-            .footer {
-              background-color: #f8f8f8;
-              padding: 30px;
-              text-align: center;
-              border-top: 3px solid #FDB913;
-            }
-            .footer-text {
-              font-size: 12px;
-              color: #666666;
-              margin: 5px 0;
-            }
-            .footer-link {
-              color: #FDB913;
-              text-decoration: none;
-            }
-            .divider {
-              height: 2px;
-              background: linear-gradient(to right, transparent, #FDB913, transparent);
-              margin: 25px 0;
-            }
+            body { margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; background-color: #f4f4f4; }
+            .email-container { max-width: 600px; margin: 0 auto; background-color: #ffffff; }
+            .header { background-color: #000000; padding: 40px 30px; text-align: center; }
+            .logo { font-size: 28px; font-weight: 700; color: #FDB913; letter-spacing: 1px; margin: 0; }
+            .tagline { font-size: 11px; color: #ffffff; margin-top: 8px; letter-spacing: 2px; text-transform: uppercase; }
+            .content { padding: 40px 30px; color: #333333; line-height: 1.6; }
+            .greeting { font-size: 16px; margin-bottom: 20px; color: #000000; }
+            .message-text { font-size: 15px; color: #333333; margin-bottom: 15px; }
+            .signature { margin-top: 30px; padding-top: 20px; border-top: 1px solid #e0e0e0; }
+            .signature-name { font-weight: 600; color: #000000; margin-bottom: 5px; }
+            .signature-tagline { font-size: 12px; color: #666666; font-style: italic; }
+            .footer { background-color: #f8f8f8; padding: 30px; text-align: center; border-top: 3px solid #FDB913; }
+            .footer-text { font-size: 12px; color: #666666; margin: 5px 0; }
+            .footer-link { color: #FDB913; text-decoration: none; }
+            .divider { height: 2px; background: linear-gradient(to right, transparent, #FDB913, transparent); margin: 25px 0; }
           </style>
         </head>
         <body>
@@ -332,30 +474,38 @@ app.post("/api/newsletter", async (req, res) => {
               <p class="tagline">Education • Media • Technology</p>
             </div>
             <div class="content">
-              <p class="greeting">${lang === 'en' ? 'Dear Subscriber,' : 'Poštovani,'}</p>
+              <p class="greeting">${lang === "en" ? "Dear Subscriber," : "Poštovani,"}</p>
               <p class="message-text">
-                ${lang === 'en' 
-                  ? 'Thank you for subscribing to the Skynex Global newsletter and becoming part of our community.' 
-                  : 'Hvala vam što ste se prijavili na Skynex Global newsletter i postali deo naše zajednice.'}
+                ${
+                  lang === "en"
+                    ? "Thank you for subscribing to the Skynex Global newsletter and becoming part of our community."
+                    : "Hvala vam što ste se prijavili na Skynex Global newsletter i postali deo naše zajednice."
+                }
               </p>
               <p class="message-text">
-                ${lang === 'en' 
-                  ? 'Through this channel, you will receive updates, insights, and key developments across education, media, and technology, as well as initiatives shaping the future of knowledge and innovation.' 
-                  : 'Kroz ovaj kanal deliemo sa vama važne novosti, uvide i razvojne korake iz oblasti obrazovanja, medija i tehnologije, kao i projekte koji oblikuju budućnost znanja i inovacija.'}
+                ${
+                  lang === "en"
+                    ? "Through this channel, you will receive updates, insights, and key developments across education, media, and technology, as well as initiatives shaping the future of knowledge and innovation."
+                    : "Kroz ovaj kanal delićemo sa vama važne novosti, uvide i razvojne korake iz oblasti obrazovanja, medija i tehnologije, kao i projekte koji oblikuju budućnost znanja i inovacija."
+                }
               </p>
               <p class="message-text">
-                ${lang === 'en' 
-                  ? 'We\'re glad to have you with us on this journey.' 
-                  : 'Drago nam je što ste sa nama na ovom putu.'}
+                ${
+                  lang === "en"
+                    ? "We're glad to have you with us on this journey."
+                    : "Drago nam je što ste sa nama na ovom putu."
+                }
               </p>
               <p class="message-text">
-                ${lang === 'en' 
-                  ? 'If you have any questions or would like to learn more, feel free to contact us at <a href="mailto:info@skynexg.com" style="color: #FDB913;">info@skynexg.com</a>' 
-                  : 'Za sva pitanja ili dodatne informacije, slobodno nam se obratite na <a href="mailto:info@skynexg.com" style="color: #FDB913;">info@skynexg.com</a>'}
+                ${
+                  lang === "en"
+                    ? 'If you have any questions or would like to learn more, feel free to contact us at <a href="mailto:info@skynexg.com" style="color: #FDB913;">info@skynexg.com</a>'
+                    : 'Za sva pitanja ili dodatne informacije, slobodno nam se obratite na <a href="mailto:info@skynexg.com" style="color: #FDB913;">info@skynexg.com</a>'
+                }
               </p>
               <div class="divider"></div>
               <div class="signature">
-                <p class="signature-name">${lang === 'en' ? 'Kind regards,' : 'Srdačan pozdrav,'}<br>Skynex Global Team</p>
+                <p class="signature-name">${lang === "en" ? "Kind regards," : "Srdačan pozdrav,"}<br>Skynex Global Team</p>
                 <p class="signature-tagline">Education • Media • Technology</p>
               </div>
             </div>
@@ -375,7 +525,6 @@ app.post("/api/newsletter", async (req, res) => {
       `,
     };
 
-    // Notification email to info@skynexg.com
     const companyMailOptions = {
       from: `"Skynex Global Newsletter" <${process.env.EMAIL_USER}>`,
       to: "info@skynexg.com",
@@ -402,11 +551,13 @@ app.post("/api/newsletter", async (req, res) => {
             <div class="content">
               <div class="field">
                 <div class="label">Email Address:</div>
-                <div class="value">${email.trim()}</div>
+                <div class="value">${escapeEmailHtml(email.trim())}</div>
               </div>
               <div class="field">
                 <div class="label">Subscription Date:</div>
-                <div class="value">${new Date().toLocaleString('sr-RS', { timeZone: 'Europe/Belgrade' })}</div>
+                <div class="value">${new Date().toLocaleString("sr-RS", {
+                  timeZone: "Europe/Belgrade",
+                })}</div>
               </div>
             </div>
           </div>
@@ -415,45 +566,53 @@ app.post("/api/newsletter", async (req, res) => {
       `,
     };
 
-    // Send both emails in parallel
     await Promise.all([
       transporter.sendMail(userMailOptions),
-      transporter.sendMail(companyMailOptions)
+      transporter.sendMail(companyMailOptions),
     ]);
 
-    res.status(200).json({ 
-      success: true, 
-      message: lang === 'en' 
-        ? "Thank you for subscribing! Please check your email for confirmation." 
-        : "Hvala vam na pretplati! Molimo proverite vašu email adresu za potvrdu." 
+    res.status(200).json({
+      success: true,
+      message:
+        lang === "en"
+          ? "Thank you for subscribing! Please check your email for confirmation."
+          : "Hvala vam na pretplati! Molimo proverite vašu email adresu za potvrdu.",
     });
-
   } catch (error) {
     console.error("Error sending newsletter email:", error);
-    res.status(500).json({ 
-      success: false, 
-      message: req.body.language === 'en' 
-        ? "An error occurred while processing your subscription. Please try again." 
-        : "Došlo je do greške pri obradi vaše pretplate. Molimo pokušajte ponovo." 
+    res.status(500).json({
+      success: false,
+      message:
+        req.body.language === "en"
+          ? "An error occurred while processing your subscription. Please try again."
+          : "Došlo je do greške pri obradi vaše pretplate. Molimo pokušajte ponovo.",
     });
   }
 });
 
-// 404 handler - must be after all other routes
-// This will catch all routes that don't match defined routes or static files
-app.use((req, res, next) => {
-  // Don't handle API routes - let them return JSON 404
-  if (req.path.startsWith('/api/')) {
-    return res.status(404).json({ 
-      success: false, 
-      message: "Endpoint not found." 
+// ==========================================
+// 404 HANDLER (Real HTTP 404 + noindex)
+// ==========================================
+app.use((req, res) => {
+  if (req.path.startsWith("/api/")) {
+    res.setHeader("X-Robots-Tag", "noindex, nofollow");
+    return res.status(404).json({
+      success: false,
+      message: "Endpoint not found.",
     });
   }
-  
-  // For all other non-existent routes, send the custom 404 page
-  res.status(404).sendFile(path.join(__dirname, "static", "404.html"));
+  return sendSeoHtml(res, renderNotFoundPage(), 404);
 });
 
-app.listen(port, () => {
-  console.log(`App is listening on port ${port}`);
-});
+// ==========================================
+// SERVER START
+// ==========================================
+const PORT = process.env.PORT || 3000;
+
+if (!process.env.VERCEL && process.env.NODE_ENV !== "test") {
+  app.listen(PORT, () => {
+    console.log(`Skynex Global server listening on port ${PORT}`);
+  });
+}
+
+module.exports = app;

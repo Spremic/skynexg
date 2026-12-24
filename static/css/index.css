@@ -2136,4 +2136,4 @@ h6 {
   --wp--style--block-gap: 10px;
 }
 
-@import url('https://fonts.googleapis.com/css2?family=Exo+2:wght@400;500;600;700&display=swap');
+/* Exo 2 & Roboto fonts loaded via <link> in HTML <head> to eliminate CSS @import waterfall */

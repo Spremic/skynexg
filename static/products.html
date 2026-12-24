@@ -1,48 +1,50 @@
-<!DOCTYPE html>
-<html lang="en-US">
+<!doctype html>
+<html lang="en">
   <head>
-    <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="robots" content="max-image-preview:large" />
-    <title>Products - Skynex</title>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Products | Skynex Global</title>
+    <meta name="description" content="Skynex Global products archive." />
+    <!-- SSR:HEAD_SEO -->
 
-    <link rel="icon" href="/img/favicon-32x32.png" type="image/png" sizes="32x32" />
-    <link rel="icon" href="/img/fav.png" type="image/png" sizes="64x64" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Exo+2:wght@400;500;600;700&family=Roboto:ital,wght@0,300;0,400;0,500;0,700;1,400&display=swap"
+    />
 
+    <!-- CSS -->
     <link rel="stylesheet" href="/css/index.css" />
     <link rel="stylesheet" href="/css/clone.css" />
     <link rel="stylesheet" href="/css/custom-index.css" />
     <link rel="stylesheet" href="/css/products.css" />
     <link rel="stylesheet" href="/css/loader.css" />
-    <!-- Bootstrap CSS -->
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" />
+
+    <!-- Session-aware Page Loader -->
+    <script src="/js/loader.js"></script>
   </head>
 
   <body
     class="blog wp-custom-logo wp-embed-responsive wp-theme-dripfix products-page"
   >
-    <!-- Page Loader -->
-    <div id="page-loader" class="page-loader">
-      <img src="/img/logo-beli-edited.png" alt="Skynex Global" class="loader-logo" />
-    </div>
-
-    <a class="skip-link screen-reader-text" id="wp-skip-link"
+    <a class="skip-link screen-reader-text" id="wp-skip-link" href="#products-main"
       >Skip to content</a
     >
 
     <div class="wp-site-blocks">
-      <!-- Header will be loaded dynamically by clone.js -->
-      <div id="header-placeholder"></div>
+      <!-- Header SSR (hydrated by clone.js) -->
+      <div id="header-placeholder"><!-- SSR:HEADER --></div>
 
       <!-- Products Hero Section -->
       <div class="products-hero">
         <div class="products-hero-content">
-          <h2 class="products-title">PRODUCTS</h2>
+          <h1 class="products-title">PRODUCTS</h1>
         </div>
       </div>
 
       <!-- Main Content -->
-      <main class="products-main">
+      <main id="products-main" class="products-main">
         <!-- Lorem Text Section -->
         <section class="products-description">
           <div class="container">
@@ -65,7 +67,7 @@
             <div class="products-cards-grid">
               <div class="product-card">
                 <div class="product-card-image">
-                  <img src="/img/easyMobile.webp" alt="Product 1" />
+                  <img src="/img/easyMobile.webp" alt="Easy Mobile" width="925" height="631" loading="lazy" decoding="async" />
                 </div>
                 <p class="product-card-subtitle">Easy Mobile</p>
                 <p class="product-card-description">
@@ -112,7 +114,7 @@
 
               <div class="product-card">
                 <div class="product-card-image">
-                  <img src="/img/contactIm.jpg" alt="Product 3" />
+                  <img src="/img/contactIm.webp" alt="Spare Parts" width="1600" height="706" loading="lazy" decoding="async" />
                 </div>
                 <p class="product-card-subtitle">Spare Parts – Coming Soon</p>
                 <p class="product-card-description">
@@ -171,8 +173,12 @@
         <section class="third-card-specifications" id="thirdCardSpecifications">
           <div class="third-card-container">
             <img
-              src="/img/rezDelovi.png"
+              src="/img/rezDelovi.webp"
               alt="Spare Parts"
+              width="300"
+              height="387"
+              loading="lazy"
+              decoding="async"
               class="third-card-main-image"
               id="sparePartsImage"
             />
@@ -447,14 +453,11 @@
         </section>
       </main>
 
-      <!-- Footer will be loaded dynamically by clone.js -->
-      <div id="footer-placeholder"></div>
+      <!-- Footer SSR (hydrated by clone.js) -->
+      <div id="footer-placeholder"><!-- SSR:FOOTER --></div>
     </div>
 
-    <!-- Bootstrap JS -->
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="/js/loader.js"></script>
-    <script src="/js/clone.js"></script>
-    <script src="/js/products.js"></script>
+    <script src="/js/clone.js" defer></script>
+    <script src="/js/products.js" defer></script>
   </body>
 </html>
